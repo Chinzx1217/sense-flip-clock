@@ -47,6 +47,11 @@ to the newest Android, 32-bit and 64-bit (the app is pure Java, there is no nati
 - Tested on one modern phone only. Android 2.x support was written carefully but could not be tried
   on a real HD2 yet. If something looks wrong on yours, please open an issue with a screenshot.
 
+## iPhone / iPad
+
+The source of an iOS 14+ home screen widget is in [`ios/`](ios/README.md). It has **not been compiled
+yet** (it needs a Mac with Xcode). iOS allows no flip movement and no full-screen animation in a widget.
+
 ## Build
 
 No Gradle. You need the Android SDK (build-tools 35.0.0, platform android-35), a JDK and Python 3:
@@ -95,6 +100,11 @@ The APK is written to `build/SenseFlipClock.apk` (a signing key is made on the f
    动画是给桌面看的：打开别的 app 时它会淡出收掉。Android 5 以上要知道这件事，需要给一次
    **使用情况访问**权限（app 里有一行可以打开）；没给的话，播的时候碰一下屏幕它就淡出。
 5. 在 app 里可以预览全部十种动画。
+
+## iPhone / iPad
+
+iOS 14 以上主屏幕小组件的源代码在 [`ios/`](ios/README.md)。**还没有编译过**（要 Mac 和 Xcode）。
+iOS 的小组件不能有翻页动作，也不能有全屏动画。
 
 ## 要知道的
 
