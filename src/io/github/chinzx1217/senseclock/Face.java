@@ -1,0 +1,174 @@
+package io.github.chinzx1217.senseclock;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Camera;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.util.LruCache;
+
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+
+/** The flip clock, drawn from the original pictures laid out as in the original widget (452 x 306 of its
+ *  units): the dark panel at (0, 34), the two cards at (22, 5) and (233, 5), the weather's picture 143
+ *  wide at (149, 160), the date under the minutes. The same drawing is used by the home screen widget
+ *  (as a bitmap) and by the app's own clock. */
+final class Face {
+    private Face() {}
+
+    static final float UW = 452, UH = 306, SPLIT = 0.463f;
+
+    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
+    };
+
+    /** one of the pictures in assets/htc (without "htc_" and ".png") */
+    static Bitmap art(Context c, String name) {
+        Bitmap b = CACHE.get(name);
+        if (b != null) return b;
+        try (InputStream in = c.getAssets().open("htc/htc_" + name + ".png")) {
+            b = BitmapFactory.decodeStream(in);
+        } catch (Exception e) { return null; }
+        if (b != null) CACHE.put(name, b);
+        return b;
+    }
+
+    private static final Paint P = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private static final Paint TEXT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint LINE = new Paint();
+    private static final Camera CAM = new Camera();
+    private static final Matrix M = new Matrix();
+    private static final RectF R = new RectF();
+
+    private static void pic(Canvas c, Context x, String name, float l, float t, float w, float h) {
+        Bitmap b = art(x, name);
+        if (b == null) return;
+        R.set(l, t, l + w, t + h);
+        c.drawBitmap(b, null, R, P);
+    }
+
+    static String hours(Context c, Calendar n) {
+        if (W.h24(c)) return String.format(Locale.US, "%02d", n.get(Calendar.HOUR_OF_DAY));
+        int h = n.get(Calendar.HOUR);
+        return String.valueOf(h == 0 ? 12 : h);
+    }
+
+    static String minutes(Calendar n) { return String.format(Locale.US, "%02d", n.get(Calendar.MINUTE)); }
+
+    /** a whole card (197 x 216 units at k per unit) with its digits; one digit alone stands in the middle */
+    private static void card(Canvas c, Context x, float l, float t, float k, String text, String half, float lead) {
+        float mid = Math.round(216 * k * SPLIT);
+        pic(c, x, "card", l, t, 197 * k, 216 * k);
+        pic(c, x, "tabup", l + 13 * k, t + 17 * k, 173 * k, mid - 17 * k);
+        pic(c, x, "tabdown", l + 13 * k, t + mid, 173 * k, 193 * k - mid);
+        int n = Math.min(text.length(), 2);
+        float x0 = n >= 2 ? lead : 61;
+        for (int i = 0; i < n; i++) {
+            char ch = text.charAt(i);
+            if (ch < '0' || ch > '9') continue;
+            pic(c, x, "d" + ch, l + (x0 + i * 80) * k, t + 38 * k, 75 * k, 129 * k);
+        }
+        if (half != null) pic(c, x, half, l + 23 * k, t + 149 * k, 35.2f * k, 17.6f * k);
+        float th = Math.max(1, k * 0.5f);
+        LINE.setColor(0xE66B6B6B);
+        c.drawRect(l + 13 * k, t + mid - th, l + 184 * k, t + mid, LINE);
+        LINE.setColor(0xBFFFFFFF);
+        c.drawRect(l + 13 * k, t + mid, l + 184 * k, t + mid + th, LINE);
+    }
+
+    /** a card on its way from `old` to `now` (p: 0 … 1): the old top half falls over, the new bottom half lands */
+    private static void flip(Canvas c, Context x, float l, float t, float k, String old, String now, float p,
+                             String halfOld, String halfNow, float leadOld, float leadNow) {
+        if (old == null || p >= 1 || (old.equals(now) && eq(halfOld, halfNow))) { card(c, x, l, t, k, now, halfNow, leadNow); return; }
+        float w = 197 * k, h = 216 * k, mid = t + Math.round(h * SPLIT);
+        c.save();
+        c.clipRect(l, t, l + w, mid);
+        card(c, x, l, t, k, now, halfNow, leadNow);
+        c.restore();
+        c.save();
+        c.clipRect(l, mid, l + w, t + h);
+        card(c, x, l, t, k, old, halfOld, leadOld);
+        c.restore();
+        boolean first = p < 0.5f;
+        float f = first ? p * 2 : (p - 0.5f) * 2;
+        float deg = first ? -90 * f * f : 90 * (1 - f) * (1 - f);
+        CAM.save();
+        CAM.setLocation(0, 0, -Math.max(8, h * 4 / 72f));
+        CAM.rotateX(deg);
+        CAM.getMatrix(M);
+        CAM.restore();
+        M.preTranslate(-(l + w / 2), -mid);
+        M.postTranslate(l + w / 2, mid);
+        c.save();
+        c.concat(M);
+        if (first) { c.clipRect(l, t, l + w, mid); card(c, x, l, t, k, old, halfOld, leadOld); }
+        else { c.clipRect(l, mid, l + w, t + h); card(c, x, l, t, k, now, halfNow, leadNow); }
+        c.restore();
+    }
+
+    private static boolean eq(String a, String b) { return a == null ? b == null : a.equals(b); }
+
+    private static float lead(String hours) { return hours.length() > 1 ? 21 : 15; }
+
+    /** where the weather's picture is, for taps (in the same canvas the clock was drawn in) */
+    static RectF iconBox(float width, float height) {
+        float k = Math.min(width / UW, height / UH), ox = (width - UW * k) / 2, oy = (height - UH * k) / 2;
+        return new RectF(ox + 149 * k, oy + 160 * k, ox + 292 * k, oy + 303 * k);
+    }
+
+    /** the whole clock into width x height (kept whole, in the middle).
+     *  before / p: the time it flips from (null: no flip) and how far the flip is; kind: a previewed weather or null */
+    static void draw(Canvas c, Context x, float width, float height, Calendar now, Calendar before, float p, String kind) {
+        float k = Math.min(width / UW, height / UH), ox = (width - UW * k) / 2, oy = (height - UH * k) / 2;
+        pic(c, x, "panel", ox, oy + 34 * k, 452 * k, 272 * k);
+        boolean h24 = W.h24(x);
+        String h = hours(x, now), m = minutes(now);
+        String half = h24 ? null : now.get(Calendar.AM_PM) == Calendar.AM ? "am" : "pm";
+        String ho = before == null ? null : hours(x, before), mo = before == null ? null : minutes(before);
+        String halfO = before == null || h24 ? null : before.get(Calendar.AM_PM) == Calendar.AM ? "am" : "pm";
+        flip(c, x, ox + 22 * k, oy + 5 * k, k, ho, h, p, halfO, half, ho == null ? 0 : lead(ho), lead(h));
+        flip(c, x, ox + 233 * k, oy + 5 * k, k, mo, m, p, null, null, 24, 24);
+
+        JSONObject n = W.now(x);
+        int icon = kind != null ? W.iconForKind(kind) : n == null ? 0 : n.optInt("icon");
+        if (icon > 0) pic(c, x, "w" + icon, ox + 149 * k, oy + 160 * k, 143 * k, 143 * k);
+
+        TEXT.setColor(0xFFFFFFFF);
+        TEXT.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        TEXT.setTextSize(16 * k);
+        TEXT.setShadowLayer(2 * k, 0, k, 0xAA000000);
+        String date = new SimpleDateFormat(W.zh() ? "yyyy/MM/dd EEEE" : "EEE, d MMM yyyy", Locale.getDefault()).format(new Date(now.getTimeInMillis()));
+        float base = oy + (212 + 20) * k;
+        TEXT.setTextAlign(Paint.Align.RIGHT);
+        fit(c, date, ox + 436 * k, base, 140 * k, 16 * k);
+        if (W.showTemp(x)) {
+            String left = W.hasPlace(x) ? (n == null ? W.city(x) : W.tempText(x, n) + "  " + W.city(x)) : W.t("点一下设城市", "Tap to set a city");
+            TEXT.setTextAlign(Paint.Align.LEFT);
+            fit(c, left, ox + 16 * k, base, 136 * k, 16 * k);
+        }
+    }
+
+    private static void fit(Canvas c, String s, float x, float y, float max, float size) {
+        TEXT.setTextSize(size);
+        float w = TEXT.measureText(s);
+        if (w > max) TEXT.setTextSize(Math.max(size * 0.5f, size * max / w));
+        c.drawText(s, x, y, TEXT);
+    }
+
+    static Bitmap bitmap(Context x, int w, Calendar now, Calendar before, float p, String kind) {
+        int h = Math.round(w * UH / UW);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        draw(new Canvas(b), x, w, h, now, before, p, kind);
+        return b;
+    }
+}

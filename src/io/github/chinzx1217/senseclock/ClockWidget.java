@@ -1,0 +1,131 @@
+package io.github.chinzx1217.senseclock;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.widget.RemoteViews;
+
+import org.json.JSONObject;
+
+import java.util.Calendar;
+
+/** The clock on the home screen. A widget is a picture the launcher shows, so the clock is drawn here and
+ *  handed over; at each new minute a few in-between pictures are handed over quickly, which is the flip.
+ *  An alarm at every full minute (not waking the device: with the screen off nothing is drawn) keeps it
+ *  going; the weather is asked for every half hour on the same alarm. */
+public class ClockWidget extends AppWidgetProvider {
+    static final String TICK = "io.github.chinzx1217.senseclock.TICK";
+
+    private static int[] ids(Context c) {
+        return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, ClockWidget.class));
+    }
+
+    private static PendingIntent tick(Context c) {
+        return PendingIntent.getBroadcast(c, 1, new Intent(c, ClockWidget.class).setAction(TICK).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void schedule(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        if (ids(c).length == 0) { am.cancel(tick(c)); return; }
+        long now = System.currentTimeMillis(), at = now - now % 60000 + 60000;
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setWindow(AlarmManager.RTC, at, 3000, tick(c));
+            else am.setExact(AlarmManager.RTC, at, tick(c));
+        } catch (Exception e) {
+            am.set(AlarmManager.RTC, at, tick(c));
+        }
+    }
+
+    private static void push(Context c, Calendar now, Calendar before, float p, int width) {
+        int[] all = ids(c);
+        if (all.length == 0) return;
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
+        v.setImageViewBitmap(R.id.face, Face.bitmap(c, width, now, before, p, null));
+        int f = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        v.setOnClickPendingIntent(R.id.face, PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class), f));
+        v.setOnClickPendingIntent(R.id.icon, PendingIntent.getActivity(c, 3, new Intent(c, PlayActivity.class), f));
+        try { AppWidgetManager.getInstance(c).updateAppWidget(all, v); } catch (Exception ignored) {}
+    }
+
+    /** the widget as it is now, without a flip */
+    static void redraw(Context c) {
+        Calendar now = Calendar.getInstance();
+        push(c, now, null, 1, 904);
+        W.p(c).edit().putLong("shown", now.getTimeInMillis() / 60000).apply();
+    }
+
+    @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        redraw(c);
+        schedule(c);
+    }
+
+    @Override public void onEnabled(Context c) { schedule(c); }
+    @Override public void onDisabled(Context c) { schedule(c); }
+
+    @Override public void onReceive(final Context c, Intent i) {
+        String a = i.getAction();
+        if (!TICK.equals(a)) {
+            super.onReceive(c, i);
+            if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_TIME_CHANGED.equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)
+                    || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
+                if (ids(c).length > 0) redraw(c);
+                schedule(c);
+            }
+            return;
+        }
+        schedule(c);
+        if (ids(c).length == 0) return;
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        final boolean on = pm == null || pm.isInteractive();
+        final Calendar now = Calendar.getInstance();
+        long minute = now.getTimeInMillis() / 60000, shown = W.p(c).getLong("shown", 0);
+        final BroadcastReceiver.PendingResult res = goAsync();
+        final Handler h = new Handler(Looper.getMainLooper());
+        final int[] open = {1};
+        final Runnable close = () -> { if (--open[0] == 0) res.finish(); };
+
+        // the weather, every half hour (and the picture again when it came)
+        open[0]++;
+        new Thread(() -> {
+            boolean got = W.refresh(c, false);
+            h.post(() -> { if (got) redraw(c); close.run(); });
+        }).start();
+
+        // the animation by itself, every N minutes, when it is allowed over other apps and the screen is on
+        int every = W.every(c);
+        JSONObject n = W.now(c);
+        long lastPlay = W.p(c).getLong("played", 0);
+        if (on && every > 0 && n != null && Overlay.allowed(c) && minute - lastPlay >= every) {
+            W.p(c).edit().putLong("played", minute).apply();
+            open[0]++;
+            h.postDelayed(() -> Overlay.play(c, n.optString("kind", "clouds"), null), 700);
+            h.postDelayed(close, 6000);   // (a receiver may not be held for long: the animation goes on by itself)
+        }
+
+        if (on && minute == shown + 1) {
+            // one minute on: the cards flip
+            final Calendar before = Calendar.getInstance();
+            before.setTimeInMillis(now.getTimeInMillis() - 60000);
+            final float[] steps = {0.18f, 0.36f, 0.5f, 0.66f, 0.84f};
+            for (int k = 0; k < steps.length; k++) {
+                final float p = steps[k];
+                h.postDelayed(() -> push(c, now, before, p, 600), k * 55L);
+            }
+            h.postDelayed(() -> { redraw(c); close.run(); }, steps.length * 55L);
+        } else {
+            if (on || minute != shown) redraw(c);
+            close.run();
+        }
+    }
+}
