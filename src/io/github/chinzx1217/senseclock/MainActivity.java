@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
 
     private void rows() {
         list.removeAllViews();
+        HomeWatch.sync(this);
         head(W.t("天气", "Weather"));
         row(W.t("城市", "City"), W.hasPlace(this) ? W.city(this) : W.t("点这里设置", "Tap to set"), v -> askCity());
         row(W.t("温度单位", "Temperature"), W.fahrenheit(this) ? "°F" : "°C", v -> flag("f", false));
@@ -213,21 +214,27 @@ public class MainActivity extends Activity {
                         new String[]{W.t("只在点天气图标时", "Only when the picture is tapped"), W.t("每 5 分钟", "Every 5 min"), W.t("每 10 分钟", "Every 10 min"),
                                 W.t("每 30 分钟", "Every 30 min"), W.t("每 60 分钟", "Every 60 min")}, "every"));
         row(W.t("天气更新时播一次", "Play once when the weather is updated"), onOff(W.p(this).getBoolean("onUpdate", false)), v -> flag("onUpdate", false));
-        if (hasWatcher()) {
         boolean wantHome = W.p(this).getBoolean("onHome", false);
+        boolean canHome = Watcher.on || Build.VERSION.SDK_INT < 21 || Modern.usageAllowed(this);
         row(W.t("从 app 回到桌面时播一次（像原版 HTC）", "Play once when back on the home screen (as on the HTC)"),
-                !wantHome ? W.t("关", "Off") : Watcher.on ? W.t("开", "On") : W.t("还要开辅助功能，点这里", "Needs accessibility: tap"),
+                !wantHome ? W.t("关", "Off") : canHome ? W.t("开", "On") : W.t("还要给「使用情况访问」，点这里", "Needs usage access: tap"),
                 v -> {
-                    if (wantHome && Watcher.on) { flag("onHome", false); return; }
-                    if (!wantHome) flag("onHome", false);
-                    if (!Watcher.on) {
-                        toast(W.t("在列表里找到「Sense 翻页时钟」并打开。它只接收「哪个画面到了前面」，不读屏幕内容。",
-                                "Find \"Sense Flip Clock\" in the list and turn it on. It is only told which screen came to the front; it does not read the screen."));
-                        try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+                    if (wantHome && canHome) { flag("onHome", false); return; }
+                    if (!canHome) {
+                        toast(W.t("在列表里找到「Sense 翻页时钟」并允许。它只用来知道哪个 app 到了前面。",
+                                "Find \"Sense Flip Clock\" in the list and allow it. It is only used to know which app came to the front."));
+                        try { startActivity(new Intent("android.settings.USAGE_ACCESS_SETTINGS")); }
                         catch (Exception e) { toast(W.t("这台机器打不开这个设置", "This device cannot open that setting")); }
                     }
+                    if (!wantHome) flag("onHome", false);
                 });
-        }
+        if (wantHome && hasWatcher() && !Watcher.on)
+            row(W.t("改用辅助功能来做（即时，不用每秒查）", "Use the accessibility service for it instead (instant, no polling)"), null, v -> {
+                try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+                catch (Exception e) { toast(W.t("这台机器打不开这个设置", "This device cannot open that setting")); }
+            });
+        if (wantHome) note(W.t("开着时，屏幕亮的时候大约每秒查一次哪个 app 在前面（Android 8 以上会有一条常驻通知）；屏幕关了就完全不动。",
+                "While this is on and the screen is on, the app in front is looked up about once a second (Android 8+ shows a permanent notice); with the screen off nothing runs."));
         row(W.t("动画长度", "Length"), W.length(this) + W.t(" 秒", " s"),
                 v -> choose(W.t("动画长度", "Length"), new int[]{4, 6, 8, 10}, new String[]{"4", "6", "8", "10"}, "len"));
         note(W.t("动画不挡触摸，播的时候桌面照常用。点小部件中间的天气图标播一次。",

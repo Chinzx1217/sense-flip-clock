@@ -41,6 +41,23 @@ final class Modern {
         return last;
     }
 
+    /** the app that came to the front last since from[0] (null: none); from[0] moves on past what was read */
+    static String scan(Context c, long[] from) {
+        String last = null;
+        try {
+            UsageStatsManager usm = (UsageStatsManager) c.getSystemService("usagestats");
+            if (usm == null) return null;
+            UsageEvents ev = usm.queryEvents(from[0], System.currentTimeMillis() + 1000);
+            UsageEvents.Event e = new UsageEvents.Event();
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e);
+                if (e.getEventType() == 1) last = e.getPackageName();
+                if (e.getTimeStamp() >= from[0]) from[0] = e.getTimeStamp() + 1;
+            }
+        } catch (Throwable ignored) {}
+        return last;
+    }
+
     /** an app outside `ok` that came to the front since `from`, or null */
     static String opened(Context c, long from, Set<String> ok) {
         try {

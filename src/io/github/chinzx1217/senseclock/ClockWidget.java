@@ -75,6 +75,7 @@ public class ClockWidget extends AppWidgetProvider {
     @Override public void onDisabled(Context c) { schedule(c); }
 
     @Override public void onReceive(final Context c, Intent i) {
+        HomeWatch.sync(c);
         String a = i.getAction();
         if (!TICK.equals(a)) {
             super.onReceive(c, i);
