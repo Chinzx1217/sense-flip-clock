@@ -56,7 +56,9 @@ public class Watcher extends AccessibilityService {
         String from = other;
         other = null;
         long now = System.currentTimeMillis();
-        if (from == null || now - played < 8000 || !W.p(this).getBoolean("onHome", false) || !Overlay.allowed(this)) return;
+        if (from == null || !W.p(this).getBoolean("onHome", false)) return;
+        ClockWidget.flip(this);
+        if (now - played < 8000 || !Overlay.allowed(this)) return;
         JSONObject n = W.now(this);
         if (n == null) return;
         played = now;

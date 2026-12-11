@@ -66,6 +66,20 @@ public class ClockWidget extends AppWidgetProvider {
         W.save(W.p(c).edit().putLong("shown", now.getTimeInMillis() / 60000));
     }
 
+    /** owner 12-11: back on the home screen the time flips once too, both cards, as on the HTC */
+    static void flip(final Context c) {
+        if (ids(c).length == 0) return;
+        final Handler h = new Handler(Looper.getMainLooper());
+        final Calendar now = Calendar.getInstance(), before = Calendar.getInstance();
+        before.setTimeInMillis(now.getTimeInMillis() - 61 * 60000L);   // (an hour and a minute back: both cards turn)
+        final float[] steps = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f};
+        for (int k = 0; k < steps.length; k++) {
+            final float p = steps[k];
+            h.postDelayed(() -> push(c, now, before, p, Face.widgetWidth(c) * 2 / 3), 150 + k * 50L);
+        }
+        h.postDelayed(() -> redraw(c), 150 + steps.length * 50L);
+    }
+
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         redraw(c);
         schedule(c);

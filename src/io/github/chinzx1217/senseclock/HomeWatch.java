@@ -77,6 +77,7 @@ public class HomeWatch extends Service {
         if (!homes.contains(pkg)) { other = pkg; return; }
         if (other == null) return;
         other = null;
+        ClockWidget.flip(this);
         long now = System.currentTimeMillis();
         if (now - played < 8000 || !Overlay.allowed(this)) return;
         JSONObject n = W.now(this);
