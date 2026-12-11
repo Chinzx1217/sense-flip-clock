@@ -24,6 +24,23 @@ final class Modern {
         } catch (Throwable e) { return false; }
     }
 
+    /** the app that came to the front last (looking back three hours), or null */
+    static String front(Context c) {
+        String last = null;
+        try {
+            UsageStatsManager usm = (UsageStatsManager) c.getSystemService("usagestats");
+            if (usm == null) return null;
+            long now = System.currentTimeMillis();
+            UsageEvents ev = usm.queryEvents(now - 3 * 3600000L, now + 1000);
+            UsageEvents.Event e = new UsageEvents.Event();
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e);
+                if (e.getEventType() == 1) last = e.getPackageName();
+            }
+        } catch (Throwable ignored) {}
+        return last;
+    }
+
     /** an app outside `ok` that came to the front since `from`, or null */
     static String opened(Context c, long from, Set<String> ok) {
         try {

@@ -27,7 +27,35 @@ final class Overlay {
     static boolean allowed(Context c) { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); }
 
     /** can it be known which app is in front? (before Android 5: always; later: with "usage access") */
-    static boolean knowsFront(Context c) { return Build.VERSION.SDK_INT < 21 || Modern.usageAllowed(c); }
+    static boolean knowsFront(Context c) { return Watcher.on || Build.VERSION.SDK_INT < 21 || Modern.usageAllowed(c); }
+
+    private static java.util.HashSet<String> homes(Context c) {
+        java.util.HashSet<String> ok = new java.util.HashSet<>();
+        ok.add(c.getPackageName());
+        try {
+            for (ResolveInfo r : c.getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0))
+                ok.add(r.activityInfo.packageName);
+        } catch (Exception ignored) {}
+        return ok;
+    }
+
+    /** for the animations that start by themselves: is the home screen in front? (not known: yes) */
+    @SuppressWarnings("deprecation")
+    static boolean homeInFront(Context c) {
+        if (Watcher.on) return Watcher.home;
+        try {
+            if (Build.VERSION.SDK_INT >= 21) {
+                if (!Modern.usageAllowed(c)) return true;
+                String p = Modern.front(c);
+                return p == null || homes(c).contains(p);
+            }
+            ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+            return homes(c).contains(am.getRunningTasks(1).get(0).topActivity.getPackageName());
+        } catch (Exception e) { return true; }
+    }
+
+    /** another app was opened (Watcher saw it) */
+    static void dismissNow() { if (showing != null) showing.dismiss(); }
 
     private static int type() {
         return Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
@@ -45,13 +73,9 @@ final class Overlay {
     @SuppressWarnings("deprecation")
     private static void watch(final Context c, final WindowManager wm, final Show s) {
         final long from = System.currentTimeMillis() + 600;
+        if (Watcher.on) return;   // (it is told the moment another app opens)
         if (knowsFront(c)) {
-            final java.util.HashSet<String> ok = new java.util.HashSet<>();
-            ok.add(c.getPackageName());
-            try {
-                for (ResolveInfo r : c.getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0))
-                    ok.add(r.activityInfo.packageName);
-            } catch (Exception ignored) {}
+            final java.util.HashSet<String> ok = homes(c);
             H.postDelayed(new Runnable() {
                 @Override public void run() {
                     if (showing != s) return;

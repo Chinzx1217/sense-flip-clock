@@ -25,6 +25,10 @@ to the newest Android, 32-bit and 64-bit (the app is pure Java, there is no nati
    while it plays.
 4. Tap the **weather picture** on the widget to play the animation. It can also play by itself every
    5 / 10 / 30 / 60 minutes (off by default).
+   Two more switches: **play once when the weather is updated**, and **play once when you come back
+   to the home screen from an app** (as on the original HTC). The second one needs the app's
+   accessibility service turned on once: that is how Android tells an app, at once and without
+   polling, which screen came to the front. It is told nothing else and does not read the screen.
    The animation is for the home screen: it fades away when another app is opened. To know that,
    Android 5+ wants **usage access** once (a row in the app opens it); without it, the first touch on
    the screen while it plays fades it out instead.
@@ -97,6 +101,9 @@ The APK is written to `build/SenseFlipClock.apk` (a signing key is made on the f
 3. 要在桌面上方播全屏动画，需要允许**显示在其他应用上层**（app 里有一行可以直接打开这个设置）。
    动画不挡触摸，播的时候桌面照常用。
 4. 点小部件中间的**天气图标**播一次动画。也可以设成每 5 / 10 / 30 / 60 分钟自己播（默认关）。
+   还有两个开关：**天气更新时播一次**，和**从 app 回到桌面时播一次**（像原版 HTC）。第二个要在系统的
+   辅助功能里把这个 app 打开一次：Android 只有这样才会即时、不用轮询地告诉 app「哪个画面到了前面」。
+   它只收到这一件事，不读屏幕内容。
    动画是给桌面看的：打开别的 app 时它会淡出收掉。Android 5 以上要知道这件事，需要给一次
    **使用情况访问**权限（app 里有一行可以打开）；没给的话，播的时候碰一下屏幕它就淡出。
 5. 在 app 里可以预览全部十种动画。

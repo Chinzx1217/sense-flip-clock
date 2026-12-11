@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sense 翻页时钟</string>
+    <string name="watcher_about">让时钟知道你回到了桌面（播一次天气动画）和打开了别的 app（收掉动画）。它只接收“哪个画面到了前面”，不读取屏幕上的内容。</string>
 </resources>

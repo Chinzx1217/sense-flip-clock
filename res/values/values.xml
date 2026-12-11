@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sense Flip Clock</string>
+    <string name="watcher_about">Lets the clock know when you are back on the home screen (to play the weather animation once) and when another app is opened (to end it). It is only told which screen came to the front. It does not read what is on the screen.</string>
     <color name="bg">#FF0D121C</color>
     <style name="AppTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@color/bg</item>

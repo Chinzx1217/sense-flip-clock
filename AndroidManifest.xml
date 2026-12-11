@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.chinzx1217.senseclock"
-    android:versionCode="2"
+    android:versionCode="3"
     android:versionName="1.0">
 
     <!-- the weather (Open-Meteo) -->
@@ -33,6 +33,16 @@
         <activity android:name=".PlayActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" />
+
+        <!-- optional, turned on by hand: told which screen came to the front (back on the home screen: the
+             animation plays once; another app opened: it ends). Window changes only, no screen content. -->
+        <service android:name=".Watcher" android:exported="true" android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/watcher" />
+        </service>
 
         <receiver android:name=".ClockWidget" android:exported="true" android:label="@string/app_name">
             <intent-filter>

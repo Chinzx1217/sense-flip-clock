@@ -100,14 +100,25 @@ public class ClockWidget extends AppWidgetProvider {
         open[0]++;
         new Thread(() -> {
             boolean got = W.refresh(c, false);
-            h.post(() -> { if (got) redraw(c); close.run(); });
+            h.post(() -> {
+                if (got) {
+                    redraw(c);
+                    // (the switch "play once when the weather is updated": on the home screen, screen on)
+                    JSONObject w = W.now(c);
+                    if (on && w != null && W.p(c).getBoolean("onUpdate", false) && Overlay.allowed(c) && Overlay.homeInFront(c)) {
+                        W.save(W.p(c).edit().putLong("played", System.currentTimeMillis() / 60000));
+                        Overlay.play(c, w.optString("kind", "clouds"), null);
+                    }
+                }
+                close.run();
+            });
         }).start();
 
         // the animation by itself, every N minutes, when it is allowed over other apps and the screen is on
         int every = W.every(c);
         JSONObject n = W.now(c);
         long lastPlay = W.p(c).getLong("played", 0);
-        if (on && every > 0 && n != null && Overlay.allowed(c) && minute - lastPlay >= every) {
+        if (on && every > 0 && n != null && Overlay.allowed(c) && minute - lastPlay >= every && Overlay.homeInFront(c)) {
             W.save(W.p(c).edit().putLong("played", minute));
             open[0]++;
             h.postDelayed(() -> Overlay.play(c, n.optString("kind", "clouds"), null), 700);
