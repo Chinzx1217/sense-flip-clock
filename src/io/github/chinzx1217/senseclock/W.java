@@ -29,6 +29,11 @@ final class W {
 
     static SharedPreferences p(Context c) { return c.getSharedPreferences("clock", Context.MODE_PRIVATE); }
 
+    /** (Android 2.2 has no apply()) */
+    static void save(SharedPreferences.Editor e) {
+        if (android.os.Build.VERSION.SDK_INT >= 9) e.apply(); else e.commit();
+    }
+
     // ---- settings ----
     static boolean h24(Context c) { return p(c).getBoolean("h24", false); }
     static boolean fahrenheit(Context c) { return p(c).getBoolean("f", false); }
@@ -96,7 +101,7 @@ final class W {
     static JSONObject now(Context c) {
         try {
             String s = p(c).getString("weather", "");
-            return s.isEmpty() ? null : new JSONObject(s);
+            return s.length() == 0 ? null : new JSONObject(s);
         } catch (Exception e) { return null; }
     }
 
@@ -107,16 +112,23 @@ final class W {
     }
 
     private static String get(String url) throws Exception {
+        // (before Android 5 the system cannot speak today's HTTPS: plain HTTP there, which Open-Meteo answers too)
+        if (android.os.Build.VERSION.SDK_INT < 21) url = url.replace("https://", "http://");
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
         h.setReadTimeout(8000);
         h.setRequestProperty("User-Agent", "SenseFlipClock/1.0");
-        try (InputStream in = h.getInputStream()) {
+        InputStream in = null;
+        try {
+            in = h.getInputStream();
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
             for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
             return o.toString("UTF-8");
-        } finally { h.disconnect(); }
+        } finally {
+            if (in != null) try { in.close(); } catch (Exception ignored) {}
+            h.disconnect();
+        }
     }
 
     private static long lastTry;
@@ -143,7 +155,7 @@ final class W {
             o.put("kind", kind(code, day, temp, wind));
             o.put("icon", iconNo(code, day, temp, wind));
             o.put("at", t);
-            p(c).edit().putString("weather", o.toString()).apply();
+            save(p(c).edit().putString("weather", o.toString()));
             return true;
         } catch (Exception e) {
             return false;
@@ -161,14 +173,14 @@ final class W {
                 String label = r.optString("name");
                 String more = r.optString("admin1", "");
                 String country = r.optString("country", "");
-                out.add(new String[]{label, (more.isEmpty() ? "" : more + ", ") + country, String.valueOf(r.optDouble("latitude")), String.valueOf(r.optDouble("longitude"))});
+                out.add(new String[]{label, (more.length() == 0 ? "" : more + ", ") + country, String.valueOf(r.optDouble("latitude")), String.valueOf(r.optDouble("longitude"))});
             }
         } catch (Exception ignored) {}
         return out;
     }
 
     static void setPlace(Context c, String name, float lat, float lon) {
-        p(c).edit().putString("city", name).putFloat("lat", lat).putFloat("lon", lon).remove("weather").apply();
+        save(p(c).edit().putString("city", name).putFloat("lat", lat).putFloat("lon", lon).remove("weather"));
         lastTry = 0;
     }
 }

@@ -16,7 +16,7 @@ public class PlayActivity extends Activity {
             // (no city yet, or not allowed over other apps yet: the app says what to do)
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } else {
-            W.p(this).edit().putLong("played", System.currentTimeMillis() / 60000).apply();
+            W.save(W.p(this).edit().putLong("played", System.currentTimeMillis() / 60000));
             Overlay.play(this, n.optString("kind", "clouds"), null);
         }
         finish();

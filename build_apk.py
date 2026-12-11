@@ -36,12 +36,12 @@ def main():
     run([os.path.join(BT, "aapt2.exe"), "compile", "--dir", os.path.join(HERE, "res"), "-o", flat])
     base = os.path.join(OUT, "base.apk")
     run([os.path.join(BT, "aapt2.exe"), "link", "-I", JAR, "--manifest", os.path.join(HERE, "AndroidManifest.xml"),
-         "--min-sdk-version", "23", "--target-sdk-version", "35", "--java", gen, "-A", os.path.join(HERE, "assets"), "-o", base, flat])
+         "--min-sdk-version", "8", "--target-sdk-version", "35", "--java", gen, "-A", os.path.join(HERE, "assets"), "-o", base, flat])
     sources = glob.glob(os.path.join(HERE, "src", "**", "*.java"), recursive=True) + \
         glob.glob(os.path.join(gen, "**", "*.java"), recursive=True)
     run(["javac", "--release", "11", "-encoding", "UTF-8", "-nowarn", "-cp", JAR, "-d", classes] + sources)
     class_files = glob.glob(os.path.join(classes, "**", "*.class"), recursive=True)
-    run([os.path.join(BT, "d8.bat"), "--release", "--min-api", "23", "--lib", JAR, "--output", dex] + class_files)
+    run([os.path.join(BT, "d8.bat"), "--release", "--min-api", "8", "--lib", JAR, "--output", dex] + class_files)
     unsigned = os.path.join(OUT, "unsigned.apk")
     shutil.copy(base, unsigned)
     with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:

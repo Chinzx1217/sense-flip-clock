@@ -13,7 +13,8 @@ snow and frost, sunlight, a starry night, drifting clouds, wind with leaves.
 
 ## Download
 
-Get the APK from [Releases](../../releases). Android 6.0 or newer.
+Get the APK from [Releases](../../releases). One APK for every device: Android 2.2 (yes, an HTC HD2) up
+to the newest Android, 32-bit and 64-bit (the app is pure Java, there is no native code in it).
 
 ## How to use
 
@@ -24,6 +25,9 @@ Get the APK from [Releases](../../releases). Android 6.0 or newer.
    while it plays.
 4. Tap the **weather picture** on the widget to play the animation. It can also play by itself every
    5 / 10 / 30 / 60 minutes (off by default).
+   The animation is for the home screen: it fades away when another app is opened. To know that,
+   Android 5+ wants **usage access** once (a row in the app opens it); without it, the first touch on
+   the screen while it plays fades it out instead.
 5. In the app you can preview all ten animations.
 
 ## Good to know
@@ -34,8 +38,14 @@ Get the APK from [Releases](../../releases). Android 6.0 or newer.
 - The widget has no seconds.
 - The clock is kept going by one alarm per minute that does not wake the device. Some phones' battery
   savers stop that: if the time stops, exclude the app from battery optimisation.
-- Version 1.0 was built without a device at hand. If something looks wrong on yours, please open an
-  issue with a screenshot.
+- Battery: nothing runs in the background. One alarm per minute redraws the picture (it does not wake
+  a sleeping device), the weather is asked for every half hour, and the animation only plays when
+  you tap it unless you turn on "play by itself".
+- The widget is 4 x 3 cells by default; resize it like any widget if you want it bigger or smaller.
+- On Android 2.x the weather is fetched over plain HTTP (those systems cannot speak today's HTTPS),
+  and the animations have fewer pieces because such phones draw without the graphics chip.
+- Tested on one modern phone only. Android 2.x support was written carefully but could not be tried
+  on a real HD2 yet. If something looks wrong on yours, please open an issue with a screenshot.
 
 ## Build
 
@@ -72,7 +82,8 @@ The APK is written to `build/SenseFlipClock.apk` (a signing key is made on the f
 
 ## 下载
 
-到 [Releases](../../releases) 下载 APK。需要 Android 6.0 或更新。
+到 [Releases](../../releases) 下载 APK。一个 APK 通吃：Android 2.2（对，HTC HD2）到最新的 Android，
+32 位和 64 位都行（纯 Java，里面没有原生代码）。
 
 ## 用法
 
@@ -81,6 +92,8 @@ The APK is written to `build/SenseFlipClock.apk` (a signing key is made on the f
 3. 要在桌面上方播全屏动画，需要允许**显示在其他应用上层**（app 里有一行可以直接打开这个设置）。
    动画不挡触摸，播的时候桌面照常用。
 4. 点小部件中间的**天气图标**播一次动画。也可以设成每 5 / 10 / 30 / 60 分钟自己播（默认关）。
+   动画是给桌面看的：打开别的 app 时它会淡出收掉。Android 5 以上要知道这件事，需要给一次
+   **使用情况访问**权限（app 里有一行可以打开）；没给的话，播的时候碰一下屏幕它就淡出。
 5. 在 app 里可以预览全部十种动画。
 
 ## 要知道的
@@ -90,4 +103,9 @@ The APK is written to `build/SenseFlipClock.apk` (a signing key is made on the f
 - 小部件没有秒数。
 - 时钟靠每分钟一次、不唤醒手机的闹钟来走。有些手机的省电功能会把它停掉：时间不走的话，把这个 app
   排除出电池优化。
-- 1.0 版是在没有真机的情况下做出来的。你的机器上有哪里不对，请开 issue 并附截图。
+- 耗电：后台什么都不跑。每分钟一次闹钟重画一张图（不会唤醒睡着的手机），天气半小时取一次，
+  动画只在你点的时候播，除非你打开「自动播放」。
+- 小部件默认 4×3 格；想大想小，像别的小部件一样长按拉。
+- Android 2.x 上天气走普通 HTTP（那些系统连不上现在的 HTTPS），动画的东西也少一些（老手机没有显卡加速）。
+- 目前只在一台新手机上实测过。Android 2.x 的支持是仔细写的，但还没在真的 HD2 上试过。
+  你的机器上有哪里不对，请开 issue 并附截图。

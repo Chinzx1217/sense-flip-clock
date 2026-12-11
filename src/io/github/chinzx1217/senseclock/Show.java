@@ -11,6 +11,7 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -46,6 +47,8 @@ final class Show extends View {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
     private float W, H, u, q, now;
+    private float ga = 1;                                   // the whole show's alpha where a view has none (before Android 3)
+    private final boolean lite = Build.VERSION.SDK_INT < 14;   // an old phone draws without the graphics chip: fewer pieces
     private long t0, last;
     private boolean built, started, finished;
     private float quitAt = -1;
@@ -57,7 +60,7 @@ final class Show extends View {
         this.len = len;
         this.done = done;
         for (int i = 0; i < layers.length; i++) layers[i] = new ArrayList<>();
-        setAlpha(0.01f);   // (not 0: a fully transparent view is never drawn, so it would never start)
+        if (Build.VERSION.SDK_INT >= 11) setAlpha(0.01f);   // (not 0: a fully transparent view is never drawn, so it would never start)
     }
 
     /** another one takes its place: gone in under half a second */
@@ -98,6 +101,7 @@ final class Show extends View {
     }
 
     private void img(Canvas c, Bitmap b, float cx, float cy, float w, float h, float alpha, float deg, float sx, float sy) {
+        alpha *= ga;
         if (b == null || alpha <= 0.004f) return;
         paint.setShader(null);
         paint.setXfermode(null);
@@ -136,7 +140,7 @@ final class Show extends View {
             if (done != null) new Handler(Looper.getMainLooper()).post(() -> done.done(this));
             return;
         }
-        setAlpha(Math.max(0.01f, a));
+        if (Build.VERSION.SDK_INT >= 11) setAlpha(Math.max(0.01f, a)); else ga = a;
         if (making) for (Tick k : ticks) while (t >= k.next) { k.next += k.period; k.work.run(); }
         for (ArrayList<Sp> l : layers) {
             for (int i = 0; i < l.size(); i++) {
@@ -145,7 +149,7 @@ final class Show extends View {
                 if (s.dead) l.remove(i--);
             }
         }
-        postInvalidateOnAnimation();
+        if (Build.VERSION.SDK_INT >= 16) postInvalidateOnAnimation(); else invalidate();
     }
 
     // ------------------------------------------------------------------------------- the weathers
@@ -189,7 +193,9 @@ final class Show extends View {
 
     private void tint(final int color) {
         add(0, new Sp() {
-            void draw(Canvas c, float t, float dt, boolean making) { c.drawColor(color); }
+            void draw(Canvas c, float t, float dt, boolean making) {
+                c.drawColor(ga >= 1 ? color : (Math.round((color >>> 24) * ga) << 24) | (color & 0xFFFFFF));
+            }
         });
     }
 
@@ -311,7 +317,8 @@ final class Show extends View {
     }
 
     // rain: streaks falling over the whole screen, far ones small and faint, near ones long and bright
-    private void rain(final float rate) {
+    private void rain(final float rate0) {
+        final float rate = lite ? rate0 * 0.45f : rate0;
         final Bitmap streak = Bitmap.createBitmap(10, 120, Bitmap.Config.ARGB_8888);
         Canvas sc = new Canvas(streak);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -389,7 +396,8 @@ final class Show extends View {
     }
 
     // drops landing on the glass all over the screen; the long ones hold, slip, hold, then run off
-    private void drops(float gap, final int most) {
+    private void drops(float gap, final int most0) {
+        final int most = lite ? most0 / 2 : most0;
         glass = new Glass();
         add(6, glass);
         every(gap, gap, () -> {
@@ -469,14 +477,14 @@ final class Show extends View {
             void draw(Canvas c, float t, float dt, boolean making) {
                 float f = (t - struck[0]) / 0.55f;
                 if (f < 0 || f > 1) return;
-                c.drawColor(argb(kf(f, ft, new float[]{0, peak, peak * 0.2f, peak * 0.8f, 0}), 0.82f, 0.85f, 0.9f));
+                c.drawColor(argb(ga * kf(f, ft, new float[]{0, peak, peak * 0.2f, peak * 0.8f, 0}), 0.82f, 0.85f, 0.9f));
             }
         });
         final String[] names = {"cloud6", "cloud6", "cloud1", "cloud6", "cloud6", "cloud5"};
         final float w = u * 0.95f, step = w * 0.5f;
         final int n = (int) Math.ceil((W + w) / step) + 1;
         final Paint lit = new Paint(Paint.FILTER_BITMAP_FLAG);
-        lit.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+        lit.setXfermode(new PorterDuffXfermode(Build.VERSION.SDK_INT >= 11 ? PorterDuff.Mode.ADD : PorterDuff.Mode.SCREEN));
         add(3, new Sp() {
             void draw(Canvas c, float t, float dt, boolean making) {
                 float in = Math.min(1, t / 0.9f), down = -u * 0.35f * (1 - in) * (1 - in);
@@ -519,7 +527,8 @@ final class Show extends View {
     }
 
     // snow: soft white dots of many sizes drifting down, little flakes among them
-    private void snow(final float rate) {
+    private void snow(final float rate0) {
+        final float rate = lite ? rate0 * 0.6f : rate0;
         final Bitmap dot = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setShader(new RadialGradient(16, 16, 16, new int[]{0xFFFFFFFF, 0xCCFFFFFF, 0x00FFFFFF}, new float[]{0, 0.35f, 1}, Shader.TileMode.CLAMP));

@@ -40,7 +40,8 @@ public class ClockWidget extends AppWidgetProvider {
         if (ids(c).length == 0) { am.cancel(tick(c)); return; }
         long now = System.currentTimeMillis(), at = now - now % 60000 + 60000;
         try {
-            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setWindow(AlarmManager.RTC, at, 3000, tick(c));
+            if (Build.VERSION.SDK_INT < 19) am.set(AlarmManager.RTC, at, tick(c));   // (exact there)
+            else if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setWindow(AlarmManager.RTC, at, 3000, tick(c));
             else am.setExact(AlarmManager.RTC, at, tick(c));
         } catch (Exception e) {
             am.set(AlarmManager.RTC, at, tick(c));
@@ -61,8 +62,8 @@ public class ClockWidget extends AppWidgetProvider {
     /** the widget as it is now, without a flip */
     static void redraw(Context c) {
         Calendar now = Calendar.getInstance();
-        push(c, now, null, 1, 904);
-        W.p(c).edit().putLong("shown", now.getTimeInMillis() / 60000).apply();
+        push(c, now, null, 1, Face.widgetWidth(c));
+        W.save(W.p(c).edit().putLong("shown", now.getTimeInMillis() / 60000));
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -87,13 +88,13 @@ public class ClockWidget extends AppWidgetProvider {
         schedule(c);
         if (ids(c).length == 0) return;
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
-        final boolean on = pm == null || pm.isInteractive();
+        final boolean on = pm == null || (Build.VERSION.SDK_INT >= 20 ? pm.isInteractive() : pm.isScreenOn());
         final Calendar now = Calendar.getInstance();
         long minute = now.getTimeInMillis() / 60000, shown = W.p(c).getLong("shown", 0);
-        final BroadcastReceiver.PendingResult res = goAsync();
+        final Object res = Build.VERSION.SDK_INT >= 11 ? Modern.hold(this) : null;   // (so the work may go on after this returns)
         final Handler h = new Handler(Looper.getMainLooper());
         final int[] open = {1};
-        final Runnable close = () -> { if (--open[0] == 0) res.finish(); };
+        final Runnable close = () -> { if (--open[0] == 0 && res != null) Modern.release(res); };
 
         // the weather, every half hour (and the picture again when it came)
         open[0]++;
@@ -107,7 +108,7 @@ public class ClockWidget extends AppWidgetProvider {
         JSONObject n = W.now(c);
         long lastPlay = W.p(c).getLong("played", 0);
         if (on && every > 0 && n != null && Overlay.allowed(c) && minute - lastPlay >= every) {
-            W.p(c).edit().putLong("played", minute).apply();
+            W.save(W.p(c).edit().putLong("played", minute));
             open[0]++;
             h.postDelayed(() -> Overlay.play(c, n.optString("kind", "clouds"), null), 700);
             h.postDelayed(close, 6000);   // (a receiver may not be held for long: the animation goes on by itself)
@@ -120,7 +121,7 @@ public class ClockWidget extends AppWidgetProvider {
             final float[] steps = {0.18f, 0.36f, 0.5f, 0.66f, 0.84f};
             for (int k = 0; k < steps.length; k++) {
                 final float p = steps[k];
-                h.postDelayed(() -> push(c, now, before, p, 600), k * 55L);
+                h.postDelayed(() -> push(c, now, before, p, Face.widgetWidth(c) * 2 / 3), k * 55L);
             }
             h.postDelayed(() -> { redraw(c); close.run(); }, steps.length * 55L);
         } else {

@@ -1,6 +1,5 @@
 package io.github.chinzx1217.senseclock;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -9,7 +8,9 @@ import android.graphics.Canvas;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -46,10 +47,10 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         root = new FrameLayout(this);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2B3A55, 0xFF0D121C}));
+        root.setBackgroundDrawable(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2B3A55, 0xFF0D121C}));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setFitsSystemWindows(true);
+        if (Build.VERSION.SDK_INT >= 14) col.setFitsSystemWindows(true);
         clock = new ClockView(this);
         col.addView(clock, new LinearLayout.LayoutParams(-1, 0, 0.42f));
         ScrollView sv = new ScrollView(this);
@@ -123,7 +124,7 @@ public class MainActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0x1AFFFFFF);
         bg.setCornerRadius(px(12));
-        r.setBackground(bg);
+        r.setBackgroundDrawable(bg);
         TextView a = new TextView(this);
         a.setText(title);
         a.setTextSize(16);
@@ -157,14 +158,14 @@ public class MainActivity extends Activity {
     private String onOff(boolean b) { return b ? W.t("开", "On") : W.t("关", "Off"); }
 
     private void flag(String key, boolean def) {
-        W.p(this).edit().putBoolean(key, !W.p(this).getBoolean(key, def)).apply();
+        W.save(W.p(this).edit().putBoolean(key, !W.p(this).getBoolean(key, def)));
         rows();
         clock.invalidate();
     }
 
     private void choose(String title, final int[] values, String[] names, final String key) {
         new AlertDialog.Builder(this).setTitle(title).setItems(names, (d, i) -> {
-            W.p(this).edit().putInt(key, values[i]).apply();
+            W.save(W.p(this).edit().putInt(key, values[i]));
             rows();
         }).show();
     }
@@ -181,12 +182,25 @@ public class MainActivity extends Activity {
         row(W.t("24 小时制", "24-hour clock"), onOff(W.h24(this)), v -> flag("h24", false));
 
         head(W.t("全屏天气动画", "Full-screen weather animation"));
-        boolean ok = Overlay.allowed(this);
-        row(W.t("允许在桌面上方播放（悬浮权限）", "Allow over the home screen (display over other apps)"), ok ? W.t("已允许", "Allowed") : W.t("未允许，点这里", "Not allowed: tap"),
-                v -> {
-                    try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
-                    catch (Exception e) { toast(W.t("这台机器打不开这个设置", "This device cannot open that setting")); }
-                });
+        if (Build.VERSION.SDK_INT >= 23) {
+            boolean ok = Overlay.allowed(this);
+            row(W.t("允许在桌面上方播放（悬浮权限）", "Allow over the home screen (display over other apps)"), ok ? W.t("已允许", "Allowed") : W.t("未允许，点这里", "Not allowed: tap"),
+                    v -> {
+                        try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+                        catch (Exception e) { toast(W.t("这台机器打不开这个设置", "This device cannot open that setting")); }
+                    });
+        }
+        if (Build.VERSION.SDK_INT >= 21) {
+            boolean knows = Overlay.knowsFront(this);
+            row(W.t("打开别的 app 时收掉动画", "End it when another app is opened"),
+                    knows ? W.t("已开", "On") : W.t("现在：碰一下屏幕就收。点这里改成精确", "Now: any touch ends it. Tap for exact"),
+                    v -> {
+                        try { startActivity(new Intent("android.settings.USAGE_ACCESS_SETTINGS")); }
+                        catch (Exception e) { toast(W.t("这台机器打不开这个设置", "This device cannot open that setting")); }
+                    });
+            if (!knows) note(W.t("要知道「打开了别的 app」，系统要求给一次「使用情况访问」权限。没给的话，播动画时碰一下屏幕它就淡出（碰的那一下照常有效）。",
+                    "To know that another app was opened, Android wants \"usage access\" once. Without it, the first touch while it plays fades it out (the touch itself still works)."));
+        }
         int every = W.every(this);
         row(W.t("自动播放", "Play by itself"), every == 0 ? W.t("只在点天气图标时", "Only when the picture is tapped") : W.t("每 " + every + " 分钟", "Every " + every + " min"),
                 v -> choose(W.t("自动播放", "Play by itself"), new int[]{0, 5, 10, 30, 60},
@@ -225,7 +239,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(W.t("城市", "City")).setView(box)
                 .setPositiveButton(W.t("搜索", "Search"), (d, w) -> {
                     final String q = e.getText().toString().trim();
-                    if (q.isEmpty()) return;
+                    if (q.length() == 0) return;
                     new Thread(() -> {
                         final List<String[]> found = W.search(q);
                         h.post(() -> pickCity(found));
@@ -251,6 +265,7 @@ public class MainActivity extends Activity {
     private final class ClockView extends View {
         private Calendar shown = Calendar.getInstance(), before;
         private float p = 1;
+        private long flipAt;
         private boolean running;
         private final Runnable tick = new Runnable() {
             @Override public void run() {
@@ -283,14 +298,17 @@ public class MainActivity extends Activity {
         private void flipTo(Calendar now) {
             before = shown;
             shown = now;
-            ValueAnimator a = ValueAnimator.ofFloat(0, 1);
-            a.setDuration(440);
-            a.addUpdateListener(v -> { p = (float) v.getAnimatedValue(); invalidate(); });
-            a.start();
+            flipAt = SystemClock.uptimeMillis();
+            p = 0;
+            invalidate();
         }
 
         @Override protected void onDraw(Canvas c) {
             int pad = px(12);
+            if (before != null && p < 1) {
+                p = Math.min(1, (SystemClock.uptimeMillis() - flipAt) / 440f);
+                if (p < 1) invalidate();
+            }
             c.save();
             c.translate(pad, pad);
             Face.draw(c, getContext(), getWidth() - 2 * pad, getHeight() - 2 * pad, shown, before, p, previewKind);

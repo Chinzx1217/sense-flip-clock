@@ -2,8 +2,7 @@
 <resources>
     <string name="app_name">Sense Flip Clock</string>
     <color name="bg">#FF0D121C</color>
-    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="AppTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">#FF8FB4FF</item>
     </style>
 </resources>

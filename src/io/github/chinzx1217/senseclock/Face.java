@@ -1,5 +1,6 @@
 package io.github.chinzx1217.senseclock;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -9,7 +10,6 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.util.LruCache;
 
 import org.json.JSONObject;
 
@@ -28,18 +28,40 @@ final class Face {
 
     static final float UW = 452, UH = 306, SPLIT = 0.463f;
 
-    private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
-        @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
-    };
+    private static final java.util.HashMap<String, Bitmap> CACHE = new java.util.HashMap<>();
+    private static long held;
+    private static int sample;
 
-    /** one of the pictures in assets/htc (without "htc_" and ".png") */
+    /** one of the pictures in assets/htc (without "htc_" and ".png"); the big ones at half size on a
+     *  device with little memory (an HTC HD2 gives an app 24 … 32 MB) */
     static Bitmap art(Context c, String name) {
-        Bitmap b = CACHE.get(name);
-        if (b != null) return b;
-        try (InputStream in = c.getAssets().open("htc/htc_" + name + ".png")) {
-            b = BitmapFactory.decodeStream(in);
-        } catch (Exception e) { return null; }
-        if (b != null) CACHE.put(name, b);
+        synchronized (CACHE) {
+            Bitmap b = CACHE.get(name);
+            if (b != null) return b;
+        }
+        if (sample == 0) {
+            ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+            sample = am != null && am.getMemoryClass() <= 64 ? 2 : 1;
+        }
+        Bitmap b = null;
+        InputStream in = null;
+        try {
+            in = c.getAssets().open("htc/htc_" + name + ".png");
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = name.matches("(cloud|bolt|w\\d|panel|card|smear|wiper|flare|leaf).*") ? sample : 1;
+            b = BitmapFactory.decodeStream(in, null, o);
+        } catch (Throwable e) {
+            b = null;
+        } finally {
+            if (in != null) try { in.close(); } catch (Exception ignored) {}
+        }
+        if (b == null) return null;
+        synchronized (CACHE) {
+            long size = (long) b.getWidth() * b.getHeight() * 4;
+            if (held + size > (sample == 2 ? 10 : 40) * 1024L * 1024L) { CACHE.clear(); held = 0; }   // (those in use stay alive where they are used)
+            CACHE.put(name, b);
+            held += size;
+        }
         return b;
     }
 
@@ -163,6 +185,14 @@ final class Face {
         float w = TEXT.measureText(s);
         if (w > max) TEXT.setTextSize(Math.max(size * 0.5f, size * max / w));
         c.drawText(s, x, y, TEXT);
+    }
+
+    /** how wide the widget's picture is drawn: the screen's width at most (an old Android hands pictures to
+     *  the launcher through a 1 MB pipe; and a smaller picture costs less every minute) */
+    static int widgetWidth(Context c) {
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        int w = Math.min(dm.widthPixels, dm.heightPixels), cap = android.os.Build.VERSION.SDK_INT < 21 ? 480 : 904;
+        return Math.max(240, Math.min(cap, w));
     }
 
     static Bitmap bitmap(Context x, int w, Calendar now, Calendar before, float p, String kind) {
