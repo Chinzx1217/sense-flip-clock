@@ -106,6 +106,12 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------------------------ settings
+    /** (a build made with --no-watcher has no accessibility service) */
+    private boolean hasWatcher() {
+        try { getPackageManager().getServiceInfo(new android.content.ComponentName(this, Watcher.class), 0); return true; }
+        catch (Exception e) { return false; }
+    }
+
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     private void head(String s) {
@@ -207,6 +213,7 @@ public class MainActivity extends Activity {
                         new String[]{W.t("只在点天气图标时", "Only when the picture is tapped"), W.t("每 5 分钟", "Every 5 min"), W.t("每 10 分钟", "Every 10 min"),
                                 W.t("每 30 分钟", "Every 30 min"), W.t("每 60 分钟", "Every 60 min")}, "every"));
         row(W.t("天气更新时播一次", "Play once when the weather is updated"), onOff(W.p(this).getBoolean("onUpdate", false)), v -> flag("onUpdate", false));
+        if (hasWatcher()) {
         boolean wantHome = W.p(this).getBoolean("onHome", false);
         row(W.t("从 app 回到桌面时播一次（像原版 HTC）", "Play once when back on the home screen (as on the HTC)"),
                 !wantHome ? W.t("关", "Off") : Watcher.on ? W.t("开", "On") : W.t("还要开辅助功能，点这里", "Needs accessibility: tap"),
@@ -220,6 +227,7 @@ public class MainActivity extends Activity {
                         catch (Exception e) { toast(W.t("这台机器打不开这个设置", "This device cannot open that setting")); }
                     }
                 });
+        }
         row(W.t("动画长度", "Length"), W.length(this) + W.t(" 秒", " s"),
                 v -> choose(W.t("动画长度", "Length"), new int[]{4, 6, 8, 10}, new String[]{"4", "6", "8", "10"}, "len"));
         note(W.t("动画不挡触摸，播的时候桌面照常用。点小部件中间的天气图标播一次。",

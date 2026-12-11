@@ -1,6 +1,7 @@
 """The APK without Gradle: aapt2 (resources + manifest), javac, d8, zipalign, apksigner.
     python build_apk.py             ->  build/SenseFlipClock.apk
-    python build_apk.py --deliver   ->  also copied to E:\\Download\\SenseFlipClock.apk"""
+    python build_apk.py --deliver   ->  also copied to E:\\Download\\SenseFlipClock.apk
+    python build_apk.py --watcher   ->  build/SenseFlipClock-HomeReturn.apk (with the accessibility service)"""
 import glob
 import os
 import shutil
@@ -14,6 +15,12 @@ BT = os.path.join(SDK, "build-tools", "35.0.0")
 JAR = os.path.join(SDK, "platforms", "android-35", "android.jar")
 OUT = os.path.join(HERE, "build")
 DELIVER = os.environ.get("CLOCK_DELIVER", r"E:\Download\SenseFlipClock.apk")
+# The normal APK has no accessibility service in its manifest: some phones' Play Protect refuses to install
+# a sideloaded APK that declares one. --watcher builds SenseFlipClock-HomeReturn.apk, the same app with the
+# service (the switch "play once when back on the home screen").
+PLAIN = "--watcher" not in sys.argv
+if not PLAIN:
+    DELIVER = DELIVER[:-4] + "-HomeReturn.apk"
 
 
 def run(cmd):
@@ -35,7 +42,15 @@ def main():
     flat = os.path.join(OUT, "res.zip")
     run([os.path.join(BT, "aapt2.exe"), "compile", "--dir", os.path.join(HERE, "res"), "-o", flat])
     base = os.path.join(OUT, "base.apk")
-    run([os.path.join(BT, "aapt2.exe"), "link", "-I", JAR, "--manifest", os.path.join(HERE, "AndroidManifest.xml"),
+    manifest = os.path.join(HERE, "AndroidManifest.xml")
+    if PLAIN:
+        import re
+        text = open(manifest, encoding="utf-8").read()
+        text, n = re.subn(r'<service android:name="\.Watcher".*?</service>', "", text, flags=re.S)
+        assert n == 1
+        manifest = os.path.join(OUT, "AndroidManifest.xml")
+        open(manifest, "w", encoding="utf-8").write(text)
+    run([os.path.join(BT, "aapt2.exe"), "link", "-I", JAR, "--manifest", manifest,
          "--min-sdk-version", "8", "--target-sdk-version", "35", "--java", gen, "-A", os.path.join(HERE, "assets"), "-o", base, flat])
     sources = glob.glob(os.path.join(HERE, "src", "**", "*.java"), recursive=True) + \
         glob.glob(os.path.join(gen, "**", "*.java"), recursive=True)
@@ -52,7 +67,7 @@ def main():
     if not os.path.exists(key):
         run(["keytool", "-genkeypair", "-keystore", key, "-storepass", "clock123", "-keypass", "clock123", "-alias", "clock",
              "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=SenseFlipClock"])
-    final = os.path.join(OUT, "SenseFlipClock.apk")
+    final = os.path.join(OUT, "SenseFlipClock.apk" if PLAIN else "SenseFlipClock-HomeReturn.apk")
     run([os.path.join(BT, "apksigner.bat"), "sign", "--ks", key, "--ks-pass", "pass:clock123", "--ks-key-alias", "clock",
          "--out", final, aligned])
     if "--deliver" in sys.argv:
