@@ -145,7 +145,7 @@ final class Face {
     /** where the weather's picture is, for taps (in the same canvas the clock was drawn in) */
     static RectF iconBox(float width, float height) {
         float k = Math.min(width / UW, height / UH), ox = (width - UW * k) / 2, oy = (height - UH * k) / 2;
-        return new RectF(ox + 149 * k, oy + 160 * k, ox + 292 * k, oy + 303 * k);
+        return new RectF(ox + 154.5f * k, oy + 160 * k, ox + 297.5f * k, oy + 303 * k);
     }
 
     /** the whole clock into width x height (kept whole, in the middle).
@@ -163,20 +163,42 @@ final class Face {
 
         JSONObject n = W.now(x);
         int icon = kind != null ? W.iconForKind(kind) : n == null ? 0 : n.optInt("icon");
-        if (icon > 0) pic(c, x, "w" + icon, ox + 149 * k, oy + 160 * k, 143 * k, 143 * k);
+        if (icon > 0) pic(c, x, "w" + icon, ox + 154.5f * k, oy + 160 * k, 143 * k, 143 * k);   // (in the middle between the two cards)
 
         TEXT.setColor(0xFFFFFFFF);
         TEXT.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        TEXT.setTextSize(16 * k);
         TEXT.setShadowLayer(2 * k, 0, k, 0xAA000000);
-        String date = new SimpleDateFormat(W.zh() ? "yyyy/MM/dd EEEE" : "EEE, d MMM yyyy", Locale.getDefault()).format(new Date(now.getTimeInMillis()));
-        float base = oy + (212 + 20) * k;
-        TEXT.setTextAlign(Paint.Align.RIGHT);
-        fit(c, date, ox + 436 * k, base, 140 * k, 16 * k);
-        if (W.showTemp(x)) {
-            String left = W.hasPlace(x) ? (n == null ? W.city(x) : W.tempText(x, n) + "  " + W.city(x)) : W.t("点一下设城市", "Tap to set a city");
+        // owner 12-11, after his picture of the HTC's widget: on the left the place and the weather in words,
+        // on the right the temperature large with H / L beside it; the date there instead when that is
+        // chosen (or while there is no weather)
+        boolean words = W.showTemp(x);
+        float b1 = oy + 258 * k, b2 = oy + 283 * k;
+        if (words) {
             TEXT.setTextAlign(Paint.Align.LEFT);
-            fit(c, left, ox + 16 * k, base, 136 * k, 16 * k);
+            if (!W.hasPlace(x)) fit(c, W.t("点一下设城市", "Tap to set a city"), ox + 14 * k, b1, 128 * k, 17 * k);
+            else {
+                fit(c, W.city(x), ox + 14 * k, b1, 128 * k, 17 * k);
+                if (n != null) fit(c, W.words(n.optInt("code")), ox + 14 * k, b2, 128 * k, 17 * k);
+            }
+        }
+        if (!words || n == null || W.p(x).getBoolean("dateRight", false)) {
+            String date = new SimpleDateFormat(W.zh() ? "yyyy/MM/dd EEEE" : "EEE, d MMM yyyy", Locale.getDefault()).format(new Date(now.getTimeInMillis()));
+            TEXT.setTextAlign(Paint.Align.RIGHT);
+            fit(c, date, ox + 438 * k, oy + 271 * k, 138 * k, 17 * k);
+        } else {
+            boolean range = n.has("hi") && n.has("lo");
+            TEXT.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+            TEXT.setTextAlign(Paint.Align.RIGHT);
+            fit(c, W.deg(x, n.optDouble("temp", 0)), ox + (range ? 378 : 438) * k, b2, 78 * k, 42 * k);
+            TEXT.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            if (range) {
+                TEXT.setTextAlign(Paint.Align.LEFT);
+                fit(c, "H:", ox + 386 * k, b1, 20 * k, 14 * k);
+                fit(c, "L:", ox + 386 * k, b2, 20 * k, 14 * k);
+                TEXT.setTextAlign(Paint.Align.RIGHT);
+                fit(c, W.deg(x, n.optDouble("hi", 0)), ox + 442 * k, b1, 34 * k, 14 * k);
+                fit(c, W.deg(x, n.optDouble("lo", 0)), ox + 442 * k, b2, 34 * k, 14 * k);
+            }
         }
     }
 

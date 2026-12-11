@@ -182,7 +182,8 @@ public class MainActivity extends Activity {
         head(W.t("天气", "Weather"));
         row(W.t("城市", "City"), W.hasPlace(this) ? W.city(this) : W.t("点这里设置", "Tap to set"), v -> askCity());
         row(W.t("温度单位", "Temperature"), W.fahrenheit(this) ? "°F" : "°C", v -> flag("f", false));
-        row(W.t("时钟上显示城市和温度", "City and temperature on the clock"), onOff(W.showTemp(this)), v -> flag("showTemp", true));
+        row(W.t("时钟上显示城市和天气", "City and weather on the clock"), onOff(W.showTemp(this)), v -> flag("showTemp", true));
+        row(W.t("右下角显示日期（不显示温度）", "The date at the bottom right (instead of the temperature)"), onOff(W.p(this).getBoolean("dateRight", false)), v -> flag("dateRight", false));
         row(W.t("马上更新天气", "Update the weather now"), null, v -> { refreshWeather(true); toast(W.t("正在更新…", "Updating…")); });
 
         head(W.t("时钟", "Clock"));

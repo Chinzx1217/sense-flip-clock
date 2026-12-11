@@ -105,6 +105,31 @@ final class W {
         } catch (Exception e) { return null; }
     }
 
+    /** a temperature in the chosen unit, as on the HTC: 24° */
+    static String deg(Context c, double t) { return Math.round(fahrenheit(c) ? t * 9 / 5 + 32 : t) + "°"; }
+
+    /** a WMO weather code in words */
+    static String words(int code) {
+        switch (code) {
+            case 0: return t("晴", "Clear");
+            case 1: return t("大致晴朗", "Mostly clear");
+            case 2: return t("局部多云", "Partly cloudy");
+            case 3: return t("多云", "Cloudy");
+            case 45: case 48: return t("雾", "Fog");
+            case 51: case 53: case 55: return t("毛毛雨", "Drizzle");
+            case 56: case 57: case 66: case 67: return t("冻雨", "Freezing rain");
+            case 61: return t("小雨", "Light rain");
+            case 63: return t("雨", "Rain");
+            case 65: return t("大雨", "Heavy rain");
+            case 71: case 73: case 75: case 77: return t("雪", "Snow");
+            case 80: case 81: case 82: return t("阵雨", "Showers");
+            case 85: case 86: return t("阵雪", "Snow showers");
+            case 95: return t("雷阵雨", "Thundershowers");
+            case 96: case 99: return t("雷暴", "Thunderstorms");
+        }
+        return "";
+    }
+
     static String tempText(Context c, JSONObject n) {
         if (n == null) return "";
         double t = n.optDouble("temp", 0);
@@ -143,9 +168,10 @@ final class W {
         lastTry = t;
         try {
             String url = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f"
-                    + "&current=temperature_2m,weather_code,is_day,wind_speed_10m&timezone=auto",
+                    + "&current=temperature_2m,weather_code,is_day,wind_speed_10m"
+                    + "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto",
                     p(c).getFloat("lat", 0), p(c).getFloat("lon", 0));
-            JSONObject cur = new JSONObject(get(url)).getJSONObject("current");
+            JSONObject all = new JSONObject(get(url)), cur = all.getJSONObject("current"), daily = all.optJSONObject("daily");
             int code = cur.optInt("weather_code");
             boolean day = cur.optInt("is_day", 1) == 1;
             double temp = cur.optDouble("temperature_2m", 20), wind = cur.optDouble("wind_speed_10m", 0);
@@ -155,6 +181,10 @@ final class W {
             o.put("kind", kind(code, day, temp, wind));
             o.put("icon", iconNo(code, day, temp, wind));
             o.put("at", t);
+            try {   // (today's highest and lowest)
+                o.put("hi", daily.getJSONArray("temperature_2m_max").getDouble(0));
+                o.put("lo", daily.getJSONArray("temperature_2m_min").getDouble(0));
+            } catch (Exception ignored) {}
             save(p(c).edit().putString("weather", o.toString()));
             return true;
         } catch (Exception e) {
