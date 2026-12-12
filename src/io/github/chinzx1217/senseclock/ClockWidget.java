@@ -37,7 +37,7 @@ public class ClockWidget extends AppWidgetProvider {
     static void schedule(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
-        if (ids(c).length == 0) { am.cancel(tick(c)); return; }
+        if (ids(c).length == 0) { am.cancel(tick(c)); Heal.cancel(c); return; }
         long now = System.currentTimeMillis(), at = now - now % 60000 + 60000;
         try {
             if (Build.VERSION.SDK_INT < 19) am.set(AlarmManager.RTC, at, tick(c));   // (exact there)
@@ -66,6 +66,16 @@ public class ClockWidget extends AppWidgetProvider {
         W.save(W.p(c).edit().putLong("shown", now.getTimeInMillis() / 60000));
     }
 
+    /** owner 12-12 (the time stopped): the minute chain tied again, and the right time put on at once when the
+     *  widget shows another minute. Cheap: called by the 15-minute job, the screen coming on, the home screen */
+    static void heal(Context c) {
+        if (ids(c).length == 0) return;
+        schedule(c);
+        Heal.ensure(c);
+        long minute = System.currentTimeMillis() / 60000;
+        if (W.p(c).getLong("shown", 0) != minute) redraw(c);
+    }
+
     /** owner 12-11: back on the home screen the time flips once too, both cards, as on the HTC */
     static void flip(final Context c) {
         if (ids(c).length == 0) return;
@@ -83,9 +93,10 @@ public class ClockWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         redraw(c);
         schedule(c);
+        Heal.ensure(c);
     }
 
-    @Override public void onEnabled(Context c) { schedule(c); }
+    @Override public void onEnabled(Context c) { schedule(c); Heal.ensure(c); }
     @Override public void onDisabled(Context c) { schedule(c); }
 
     @Override public void onReceive(final Context c, Intent i) {
@@ -97,6 +108,7 @@ public class ClockWidget extends AppWidgetProvider {
                     || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
                 if (ids(c).length > 0) redraw(c);
                 schedule(c);
+                Heal.ensure(c);
             }
             return;
         }

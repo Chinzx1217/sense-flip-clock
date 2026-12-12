@@ -53,6 +53,7 @@ public class Watcher extends AccessibilityService {
             return;
         }
         home = true;
+        ClockWidget.heal(this);   // (back on the home screen: the right time at once)
         String from = other;
         other = null;
         long now = System.currentTimeMillis();

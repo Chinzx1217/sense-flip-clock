@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.chinzx1217.senseclock"
-    android:versionCode="6"
+    android:versionCode="7"
     android:versionName="1.0">
 
     <!-- the weather (Open-Meteo) -->
@@ -52,6 +52,10 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Plays the weather animation when the user returns to the home screen" />
         </service>
+
+        <!-- every ~15 minutes, batched by the system: the minute chain tied again if the system cut it -->
+        <service android:name=".Heal" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver android:name=".ClockWidget" android:exported="true" android:label="@string/app_name">
             <intent-filter>

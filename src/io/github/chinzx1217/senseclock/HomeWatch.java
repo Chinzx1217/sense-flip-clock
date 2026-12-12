@@ -46,6 +46,7 @@ public class HomeWatch extends Service {
     private final BroadcastReceiver power = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             screen = Intent.ACTION_SCREEN_ON.equals(i.getAction());
+            if (screen) ClockWidget.heal(c);   // (the screen on: the right time at once)
             h.removeCallbacks(poll);
             if (screen) h.postDelayed(poll, 500);
         }
