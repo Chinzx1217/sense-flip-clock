@@ -74,6 +74,22 @@ public class ClockWidget extends AppWidgetProvider {
         Heal.ensure(c);
         long minute = System.currentTimeMillis() / 60000;
         if (W.p(c).getLong("shown", 0) != minute) redraw(c);
+        W.kick(c);   // (and the weather, when it is old)
+    }
+
+    /** new weather came: the picture again, and the switch "play once when the weather is updated" (on the
+     *  home screen, screen on) */
+    static void fresh(Context c) {
+        redraw(c);
+        try {
+            PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            boolean on = pm == null || (Build.VERSION.SDK_INT >= 20 ? pm.isInteractive() : pm.isScreenOn());
+            JSONObject w = W.now(c);
+            if (on && w != null && W.p(c).getBoolean("onUpdate", false) && Overlay.allowed(c) && Overlay.homeInFront(c)) {
+                W.save(W.p(c).edit().putLong("played", System.currentTimeMillis() / 60000));
+                Overlay.play(c, w.optString("kind", "clouds"), null);
+            }
+        } catch (Throwable ignored) {}
     }
 
     /** owner 12-11: back on the home screen the time flips once too, both cards, as on the HTC */
@@ -109,6 +125,9 @@ public class ClockWidget extends AppWidgetProvider {
                 if (ids(c).length > 0) redraw(c);
                 schedule(c);
                 Heal.ensure(c);
+                W.kick(c);
+            } else if (Intent.ACTION_USER_PRESENT.equals(a)) {
+                heal(c);   // (unlocked; only Androids before 8 tell a widget this)
             }
             return;
         }
@@ -123,23 +142,25 @@ public class ClockWidget extends AppWidgetProvider {
         final int[] open = {1};
         final Runnable close = () -> { if (--open[0] == 0 && res != null) Modern.release(res); };
 
-        // the weather, every half hour (and the picture again when it came)
-        open[0]++;
-        new Thread(() -> {
-            boolean got = W.refresh(c, false);
-            h.post(() -> {
-                if (got) {
-                    redraw(c);
-                    // (the switch "play once when the weather is updated": on the home screen, screen on)
-                    JSONObject w = W.now(c);
-                    if (on && w != null && W.p(c).getBoolean("onUpdate", false) && Overlay.allowed(c) && Overlay.homeInFront(c)) {
-                        W.save(W.p(c).edit().putLong("played", System.currentTimeMillis() / 60000));
-                        Overlay.play(c, w.optString("kind", "clouds"), null);
-                    }
-                }
-                close.run();
-            });
-        }).start();
+        // the weather, every half hour (and the picture again when it came). A receiver has about ten seconds:
+        // the try here is short and this receiver is let go after 8.5 s whatever happens; when it did not
+        // work, the system's job (Android 5+) takes over, which has the time for every source
+        if (W.due(c)) {
+            open[0]++;
+            final boolean[] let = {false};
+            final Runnable go = () -> { if (!let[0]) { let[0] = true; close.run(); } };
+            h.postDelayed(go, 8500);
+            new Thread(() -> {
+                boolean ok = false;
+                try { ok = W.refresh(c, W.QUIET, 7000); } catch (Throwable ignored) {}
+                final boolean got = ok;
+                h.post(() -> {
+                    if (got) fresh(c);
+                    else if (Build.VERSION.SDK_INT >= 21 && W.lastError(c).length() > 0) Fetch.ask(c);
+                    go.run();
+                });
+            }).start();
+        }
 
         // the animation by itself, every N minutes, when it is allowed over other apps and the screen is on
         int every = W.every(c);

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.chinzx1217.senseclock"
-    android:versionCode="7"
+    android:versionCode="8"
     android:versionName="1.0">
 
-    <!-- the weather (Open-Meteo) -->
+    <!-- the weather (Open-Meteo, MET Norway or wttr.in); the second one: to know "no network", and for the
+         system's job that asks for the weather once there is a network -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- the full-screen weather animation over the home screen -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- to end the animation when another app is opened (Android 5+: "usage access", given by hand; before: the task list) -->
@@ -57,9 +59,14 @@
         <service android:name=".Heal" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- the weather, when the minute alarm's short try did not get it: once there is a network -->
+        <service android:name=".Fetch" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver android:name=".ClockWidget" android:exported="true" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.USER_PRESENT" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

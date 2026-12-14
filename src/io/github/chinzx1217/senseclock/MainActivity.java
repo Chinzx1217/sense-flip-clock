@@ -79,10 +79,31 @@ public class MainActivity extends Activity {
         ClockWidget.schedule(this);
     }
 
-    private void refreshWeather(final boolean force) {
+    private boolean updating, again;
+
+    /** by hand: always asks, and says how it went. Otherwise (the app opened): only when the weather is old. */
+    private void refreshWeather(final boolean byHand) {
+        if (!W.hasPlace(this)) { if (byHand) toast(W.t("先设城市", "Set a city first")); return; }
+        if (updating) { if (byHand) again = true; return; }   // (asked by hand meanwhile: once more afterwards)
+        updating = true;
+        if (byHand) rows();
+        final android.content.Context app = getApplicationContext();
         new Thread(() -> {
-            boolean got = W.refresh(this, force);
-            h.post(() -> { if (got) { clock.invalidate(); ClockWidget.redraw(this); } });
+            boolean ok = false;
+            try { ok = W.refresh(app, byHand ? W.FORCE : W.STALE, 25000); } catch (Throwable ignored) {}
+            final boolean got = ok;
+            h.post(() -> {
+                updating = false;
+                if (got) ClockWidget.redraw(app);
+                if (isFinishing()) return;
+                if (again) { again = false; if (got) clock.invalidate(); refreshWeather(true); return; }
+                if (got) clock.invalidate();
+                rows();
+                if (!byHand) return;
+                String err = W.lastError(app);
+                if (got) toast(W.t("天气已更新", "The weather is updated"));
+                else toast(W.t("更新失败：", "Not updated: ") + (err.length() > 0 ? err : W.why("io")));
+            });
         }).start();
     }
 
@@ -184,7 +205,19 @@ public class MainActivity extends Activity {
         row(W.t("温度单位", "Temperature"), W.fahrenheit(this) ? "°F" : "°C", v -> flag("f", false));
         row(W.t("时钟上显示城市和天气", "City and weather on the clock"), onOff(W.showTemp(this)), v -> flag("showTemp", true));
         row(W.t("右下角显示日期（不显示温度）", "The date at the bottom right (instead of the temperature)"), onOff(W.p(this).getBoolean("dateRight", false)), v -> flag("dateRight", false));
-        row(W.t("马上更新天气", "Update the weather now"), null, v -> { refreshWeather(true); toast(W.t("正在更新…", "Updating…")); });
+        row(W.t("天气源", "Weather source"), W.sourceName(W.source(this)), v -> {
+            final String[] names = new String[4];
+            names[0] = W.t("自动（用第一个有回应的）", "Automatic (the first that answers)");
+            for (int i = 1; i < names.length; i++) names[i] = W.sourceName(i);
+            new AlertDialog.Builder(this).setTitle(W.t("天气源", "Weather source")).setItems(names, (d, i) -> {
+                if (i == W.source(this)) return;
+                W.save(W.p(this).edit().putInt("src", i).remove("fails").remove("tryAt").remove("err"));
+                rows();
+                refreshWeather(true);
+            }).show();
+        });
+        row(W.t("马上更新天气", "Update the weather now"), updating ? W.t("正在更新…", "Updating…") : null, v -> refreshWeather(true));
+        note(W.status(this));
 
         head(W.t("时钟", "Clock"));
         row(W.t("24 小时制", "24-hour clock"), onOff(W.h24(this)), v -> flag("h24", false));
@@ -250,8 +283,8 @@ public class MainActivity extends Activity {
         head(W.t("关于", "About"));
         row(W.t("支持作者：订阅我的 YouTube ❤", "Support me: subscribe on YouTube ❤"), "@xiaohei1217", v -> open(YOUTUBE));
         row(W.t("源代码（GitHub）", "Source code (GitHub)"), null, v -> open(GITHUB));
-        note(W.t("这是爱好者做的非官方重制，和 HTC 没有任何关系。代码以 MIT 许可开源；时钟和天气的图片来自 HTC Sense，版权归 HTC 所有，不在开源许可之内。天气数据来自 Open-Meteo。",
-                "An unofficial fan remake, not affiliated with HTC. The code is open source (MIT). The clock and weather artwork comes from HTC Sense and belongs to HTC; it is not covered by the licence. Weather data by Open-Meteo."));
+        note(W.t("这是爱好者做的非官方重制，和 HTC 没有任何关系。代码以 MIT 许可开源；时钟和天气的图片来自 HTC Sense，版权归 HTC 所有，不在开源许可之内。天气数据来自 Open-Meteo、MET Norway（挪威气象局）或 wttr.in，看你选哪个天气源；城市搜索用 Open-Meteo，找不到时用 OpenStreetMap。",
+                "An unofficial fan remake, not affiliated with HTC. The code is open source (MIT). The clock and weather artwork comes from HTC Sense and belongs to HTC; it is not covered by the licence. Weather data by Open-Meteo, MET Norway or wttr.in, whichever source is chosen; the place search by Open-Meteo, or OpenStreetMap when it finds nothing."));
         note(W.t("添加小部件：长按桌面 → 小部件 → Sense 翻页时钟。", "To add the widget: long-press the home screen → Widgets → Sense Flip Clock."));
     }
 
@@ -270,16 +303,26 @@ public class MainActivity extends Activity {
                 .setPositiveButton(W.t("搜索", "Search"), (d, w) -> {
                     final String q = e.getText().toString().trim();
                     if (q.length() == 0) return;
+                    toast(W.t("正在搜索…", "Searching…"));
+                    final android.content.Context app = getApplicationContext();
                     new Thread(() -> {
-                        final List<String[]> found = W.search(q);
-                        h.post(() -> pickCity(found));
+                        List<String[]> got = null;
+                        String why = null;
+                        try { got = W.search(app, q); } catch (W.Fail f) { why = f.code; } catch (Throwable t) { why = "io"; }
+                        final List<String[]> found = got;
+                        final String failed = why;
+                        h.post(() -> {
+                            if (isFinishing()) return;
+                            if (found == null) toast(W.t("搜索失败：", "The search failed: ") + W.why(failed).replace("天气源", "城市搜索").replace("The source", "The place search"));
+                            else pickCity(found);
+                        });
                     }).start();
                 }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void pickCity(final List<String[]> found) {
         if (isFinishing()) return;
-        if (found.isEmpty()) { toast(W.t("找不到这个城市（或没有网络）", "Not found (or no network)")); return; }
+        if (found.isEmpty()) { toast(W.t("找不到这个城市", "No such place found")); return; }
         String[] names = new String[found.size()];
         for (int i = 0; i < names.length; i++) names[i] = found.get(i)[0] + "  ·  " + found.get(i)[1];
         new AlertDialog.Builder(this).setTitle(W.t("选一个", "Choose")).setItems(names, (d, i) -> {

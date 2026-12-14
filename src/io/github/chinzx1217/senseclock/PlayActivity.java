@@ -12,6 +12,7 @@ public class PlayActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         JSONObject n = W.now(this);
+        ClockWidget.heal(this);   // (the widget was tapped: the right time, and the weather asked for when it is old)
         if (!W.hasPlace(this) || n == null || !Overlay.allowed(this)) {
             // (no city yet, or not allowed over other apps yet: the app says what to do)
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
