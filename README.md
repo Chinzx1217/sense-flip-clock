@@ -1,10 +1,22 @@
+<div align="center">
+
+<img src="docs/banner.jpg" width="760" alt="The flip clock above eight of its weather pictures">
+
 # Sense Flip Clock
 
-The classic HTC Sense flip clock as an Android home screen widget, with the full-screen weather
-animations: rain with drops on the glass and a wiper that clears them, lightning under storm clouds,
-snow and frost, sunlight, a starry night, drifting clouds, wind with leaves.
+**The classic HTC Sense flip clock as an Android home screen widget, with full-screen weather animations**
 
-![the clock](docs/clock.png)
+[![Release](https://img.shields.io/github/v/release/Chinzx1217/sense-flip-clock?color=blue)](../../releases/latest)
+![Android 2.2+](https://img.shields.io/badge/Android-2.2%2B-3DDC84?logo=android&logoColor=white)
+![Pure Java](https://img.shields.io/badge/code-pure_Java-orange)
+[![License: MIT](https://img.shields.io/badge/code_license-MIT-green)](LICENSE)
+
+[**Download**](../../releases/latest) · [How to use](#how-to-use) · [Build](#build) · [**中文**](#sense-翻页时钟中文) · [YouTube ❤](https://www.youtube.com/@xiaohei1217)
+
+</div>
+
+Rain with drops on the glass and a wiper that clears them, lightning under storm clouds, snow and frost,
+sunlight, a starry night, drifting clouds, wind with leaves.
 
 **If you like it, please support me by subscribing on YouTube: https://www.youtube.com/@xiaohei1217 ❤**
 
